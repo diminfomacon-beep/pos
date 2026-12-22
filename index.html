@@ -33,6 +33,7 @@ label{font-size:13px;font-weight:700}
 <button class="gray" onclick="addManual()">Add manual / save barcode</button></details>
 <h3>Current order</h3><div id="cart"></div>
 <div class="row"><div><label>Discount %</label><input id="disc" type="number" value="0" min="0" max="100" oninput="render()"></div>
+<div><label>Discount $</label><input id="discAmt" type="number" value="0" min="0" step="0.01" oninput="render()"></div>
 <div><label>Tax % (GA)</label><input id="tax" type="number" value="8" step="0.01" oninput="render()"></div></div>
 <div class="total"><div>ENTER THIS IN PAYPAL</div><b id="grand">$0.00</b><div class="small" id="break"></div>
 <div class="small">Then customer taps your PayPal card reader. POS does not charge the card.</div></div>
@@ -51,7 +52,11 @@ document.addEventListener('click',e=>{if(!['INPUT','SELECT','TEXTAREA','SUMMARY'
 $('scan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();scan($('scan').value.trim());$('scan').value='';focusScan()}});
 function find(code){code=code.toUpperCase();if(learned[code])return learned[code];
  return PRODUCTS.find(p=>p.code===code||p.name.toUpperCase()===code)}
-function scan(code){if(!code)return;let p=find(code);
+const DISCOUNTS={PCT05:{pct:5,label:'5% off'},PCT10:{pct:10,label:'10% off'},PCT25:{pct:25,label:'25% off'},OFF05:{amt:5,label:'$5 off'},OFF10:{amt:10,label:'$10 off'},OFF20:{amt:20,label:'$20 off'}};
+function scan(code){if(!code)return;let dc=DISCOUNTS[code.toUpperCase()];
+ if(dc){if(dc.pct)$('disc').value=dc.pct;else $('discAmt').value=dc.amt;render();
+  $('msg').className='msg ok';$('msg').textContent='🏷️ '+dc.label+' discount applied to this sale';return}
+ let p=find(code);
  if(!p){$('msg').className='msg err';$('msg').textContent='❓ Unknown barcode '+code+' — teach it below once, then it will scan forever.';
   $('mcode').value=code;return}
  add(p.name,+p.price,1);$('msg').className='msg ok';$('msg').textContent='✓ '+p.name+' added'}
@@ -65,7 +70,9 @@ function addManual(){let name=$('mname').value.trim(),price=parseFloat($('mprice
  if(!name||isNaN(price))return alert('Name + price needed');
  if(code){learned[code]={name,price};localStorage.setItem('dimPosBarcodes',JSON.stringify(learned))}
  add(name,price,1);focusScan()}
-function totals(){let sub=cart.reduce((s,i)=>s+i.price*i.qty,0),d=sub*(+$('disc').value||0)/100,
+function totals(){let sub=cart.reduce((s,i)=>s+i.price*i.qty,0),
+ dPct=sub*Math.min(100,Math.max(0,+$('disc').value||0))/100,
+ dAmt=Math.min(Math.max(0,+$('discAmt').value||0),sub-dPct),d=dPct+dAmt,
  tax=(sub-d)*(+$('tax').value||0)/100;return{sub,d,tax,grand:sub-d+tax}}
 function render(){$('cart').innerHTML=cart.length?cart.map((i,n)=>
  `<div class="item"><span>${i.name}<br><small>${money(i.price)} each</small></span>
@@ -74,7 +81,7 @@ function render(){$('cart').innerHTML=cart.length?cart.map((i,n)=>
  let t=totals();$('grand').textContent=money(t.grand);
  $('break').textContent=`Subtotal ${money(t.sub)} · Discount −${money(t.d)} · Tax ${money(t.tax)}`}
 function chg(n,d){cart[n].qty+=d;if(cart[n].qty<1)cart.splice(n,1);render();focusScan()}
-function clearCart(){if(confirm('Clear this sale?')){cart=[];render();focusScan()}}
+function clearCart(){if(confirm('Clear this sale?')){cart=[];$('disc').value=0;$('discAmt').value=0;$('msg').textContent='';render();focusScan()}}
 function copyTotal(){navigator.clipboard&&navigator.clipboard.writeText(totals().grand.toFixed(2));
  $('msg').className='msg ok';$('msg').textContent='✓ Total copied — enter it in PayPal, then tap reader'}
 function receiptText(){let t=totals(),now=new Date();
