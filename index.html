@@ -18,7 +18,7 @@ label{font-size:13px;font-weight:700}
 #receipt{display:none}
 @media print{body{background:#fff}.wrap{box-shadow:none}.noprint{display:none}#receipt{display:block}}
 </style></head><body><div class="wrap">
-<div class="noprint"><h2>🛒 D.I.M. POS</h2><div class="sub">Scan → total → PayPal reader</div>
+<div class="noprint"><h2>🛒 D.I.M. POS</h2><div class="sub">Scan → total → PayPal reader</div><div class="msg" id="priceStatus" style="font-weight:400"></div>
 <input id="scan" placeholder="📷 Scan barcode here" autocomplete="off" autofocus>
 <div id="msg" class="msg"></div>
 <label>Or pick / search product</label><input id="search" list="plist" placeholder="Start typing product name"><datalist id="plist"></datalist>
@@ -85,4 +85,86 @@ function emailReceipt(){if(!cart.length)return alert('Add an item first');
  location.href='mailto:?subject='+encodeURIComponent('Your D.I.M. Bright Ideas receipt')+
  '&body='+encodeURIComponent(receiptText())}
 render();focusScan();
+/* Live prices from the Price List sheet (D.I.M. Bright Ideas - Price List, tab "Price List").
+   Columns: Product | Category | Variation / Option | Base | Extra | Total.
+   Price used = lowest Total for that product + Monogram/Full Design (matches POS/bundle pricing).
+   Grab & Go (GG codes) and Funny Work shirts are NOT in the sheet, so they keep saved prices.
+   If the sheet can't be read (private / offline), saved prices stay and status says so. */
+(function(){
+var SHEET_ID='1YW_RRBezlQGcFgj5z8t8HScQWXDcbdmHjbBSsfHOKwI';
+var ALIAS={
+ '12oz Duo Tumbler - Toddler Handle':'Duo Tumbler - Toddler Handle',
+ '20oz Skinny Ombre Tumbler':'20oz Skinny Tumbler - Ombre',
+ '20oz Snow Globe Tumbler':'Snow Globe Tumbler',
+ '30oz Holographic Grippy Tumbler':'Holographic Grippy Tumbler',
+ '12oz Stemless Wine Tumbler':'Stemless Wine Tumbler',
+ '30oz Trio Traveler Tumbler':'Trio Traveler Tumbler',
+ '40oz Ombre Big Swig & Matching Keychain':'Big Swig Ombre with Matching Keychain',
+ '40oz Holographic Traveler Tumbler':'Holographic Traveler Tumbler',
+ '32oz Hydro Hound Tumbler':'Hydro Hound Tumbler',
+ '15oz Ceramic Coffee Mug':'15oz Ceramic Mug',
+ 'Glass Mug with Lid':'Glass Mug',
+ '8x10 Wood Photo Panel':'Wood Photo Panel',
+ 'Soap Dispenser':'18oz Soap Dispenser',
+ 'Adult Polyester Graphic T-Shirt':'Adult Polyester Short Sleeve T-Shirt - White',
+ 'Adult Cotton Short Sleeve T-Shirt':'Adult 100% Heavy Cotton Short Sleeve T-Shirt',
+ 'Baby Onesie':'White Baby Onesie'
+};
+function parseName(name){
+ var m=name.match(/^(.*?)\s*(?:—|-|\()\s*(Monogram|Full Design|Full)\)?$/);
+ if(m)return{base:m[1].trim(),kind:m[2]==='Monogram'?'monogram':'full'};
+ return{base:name.trim(),kind:null};
+}
+function applyRows(list,rows){
+ var sheet={};
+ rows.forEach(function(r){
+  if(!r||r.length<6)return;
+  var prod=String(r[0]||'').trim(),variation=String(r[2]||'').trim();
+  var total=parseFloat(String(r[5]).replace(/[$,]/g,''));
+  if(!prod||isNaN(total)||prod==='Product')return;
+  (sheet[prod]=sheet[prod]||[]).push({variation:variation,total:total});
+ });
+ var updated=0,changed=0;
+ list.forEach(function(p){
+  if(/^GG/.test(p.code||'')||/^Funny Work/.test(p.name))return;
+  var parsed=parseName(p.name);
+  var rowsFor=sheet[ALIAS[parsed.base]||parsed.base];
+  if(!rowsFor)return;
+  var cand=rowsFor.filter(function(x){
+   if(!parsed.kind)return true;
+   return x.variation.toLowerCase().indexOf(parsed.kind==='monogram'?'monogram':'full design')===0;
+  });
+  if(!cand.length)return;
+  var price=Math.min.apply(null,cand.map(function(x){return x.total;}));
+  updated++;if(price!==p.price)changed++;
+  p.price=price;
+ });
+ return{updated:updated,changed:changed,total:list.length};
+}
+window.DIM_applyPriceRows=applyRows;
+window.DIM_livePrices=function(list,statusEl,onDone){
+ function say(t){if(statusEl)statusEl.textContent=t;}
+ say('Checking live prices…');
+ var url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:json&sheet='+encodeURIComponent('Price List');
+ fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
+ .then(function(text){
+  var json=JSON.parse(text.substring(text.indexOf('{'),text.lastIndexOf('}')+1));
+  var rows=json.table.rows.map(function(row){
+   return row.c.map(function(c){return c?(c.f!==undefined&&c.f!==null?c.f:c.v):'';});
+  });
+  var res=applyRows(list,rows);
+  if(!res.updated)throw new Error('no matches');
+  say('✓ Live prices from Price List sheet ('+res.updated+' of '+res.total+' items'+(res.changed?', '+res.changed+' changed':'')+')');
+  if(onDone)onDone(res);
+ }).catch(function(){
+  say('Using saved prices — live Price List sheet not reachable (it needs anyone-with-link viewing, or you are offline).');
+  if(onDone)onDone(null);
+ });
+};
+})();
+
+DIM_livePrices(PRODUCTS,document.getElementById('priceStatus'),function(){
+ var dl=document.getElementById('plist');dl.innerHTML='';
+ PRODUCTS.forEach(function(p){var o=document.createElement('option');o.value=p.name;o.label=money(p.price)+' · '+p.code;dl.appendChild(o);});
+});
 </script></body></html>
