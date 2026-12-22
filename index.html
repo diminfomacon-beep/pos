@@ -1,24 +1,26 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>D.I.M. POS — Scanner</title>
 <style>
-body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:14px;background:#e8f6f3;color:#17323a}
-.wrap{max-width:640px;margin:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
-h2{text-align:center;margin:0 0 4px}.sub{text-align:center;color:#5b7a82;margin-bottom:16px}
-#scan{width:100%;box-sizing:border-box;padding:16px;font-size:20px;border:3px solid #14b8a6;border-radius:14px;text-align:center}
-#scan:focus{outline:3px solid #99f6e4}
-.msg{min-height:22px;text-align:center;font-weight:700;margin:8px}.ok{color:#0f766e}.err{color:#dc2626}
-.row{display:flex;gap:8px}.row>*{flex:1}input,select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:14px;background:#07122e;color:#fff}
+.wrap{max-width:640px;margin:auto;background:#101c42;border:1px solid #24506b;border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.back{display:inline-block;background:#063b4d;border:1px solid #14b8a6;color:#fff;text-decoration:none;font-weight:800;font-size:16px;padding:12px 16px;border-radius:12px;margin-bottom:14px}
+.back:active{background:#164e63}
+h2{text-align:center;margin:0 0 4px;background:linear-gradient(90deg,#ffe259,#ff7b00);-webkit-background-clip:text;background-clip:text;color:transparent}.sub{text-align:center;color:#cbd5e1;margin-bottom:16px}
+#scan{width:100%;box-sizing:border-box;padding:16px;font-size:20px;border:3px solid #14b8a6;border-radius:14px;text-align:center;background:#fff;color:#17323a}
+#scan:focus{outline:3px solid #ff7b00}
+.msg{min-height:22px;text-align:center;font-weight:700;margin:8px}.ok{color:#5eead4}.err{color:#fca5a5}
+.row{display:flex;gap:8px}.row>*{flex:1}input,select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #24506b;border-radius:10px;font-size:16px;background:#fff;color:#17323a}
 button{padding:13px;border:0;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;color:#fff;background:#0d9488;width:100%;margin-top:8px}
-.coral{background:#fb7185}.blue{background:#2563eb}.gray{background:#64748b}
-.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #e2e8f0}
+.coral{background:#ea580c}.blue{background:#0369a1}.gray{background:#475569}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #24506b}
 .qty button{width:34px;padding:6px;margin:0 3px}
-.total{background:linear-gradient(135deg,#14b8a6,#2563eb,#fb7185);color:#fff;border-radius:16px;padding:16px;text-align:center;margin:14px 0}
+.total{background:linear-gradient(135deg,#063b4d,#0d9488 55%,#b45309);color:#fff;border-radius:16px;padding:16px;text-align:center;margin:14px 0}
 .total b{font-size:38px}.small{font-size:13px;opacity:.92}
 label{font-size:13px;font-weight:700}
 #receipt{display:none}
-@media print{body{background:#fff}.wrap{box-shadow:none}.noprint{display:none}#receipt{display:block}}
+@media print{body{background:#fff}.wrap{box-shadow:none;background:#fff;border:0;color:#000}.noprint{display:none}#receipt{display:block}}
 </style></head><body><div class="wrap">
-<div class="noprint"><h2>🛒 D.I.M. POS</h2><div class="sub">Scan → total → PayPal reader</div><div class="msg" id="priceStatus" style="font-weight:400"></div>
+<div class="noprint"><a class="back" href="https://diminfomacon-beep.github.io/dim-website-pages/dashboard/">← Business Dashboard</a><h2>🛒 D.I.M. POS</h2><div class="sub">Scan → total → PayPal reader</div><div class="msg" id="priceStatus" style="font-weight:400"></div>
 <input id="scan" placeholder="📷 Scan barcode here" autocomplete="off" autofocus>
 <div id="msg" class="msg"></div>
 <label>Or pick / search product</label><input id="search" list="plist" placeholder="Start typing product name"><datalist id="plist"></datalist>
