@@ -1,388 +1,88 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>D.I.M. POS (Large A4 Edition)</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            margin: 0;
-            padding: 15px;
-            background-color: #f4f6f9;
-            color: #333;
-        }
-        .container {
-            max-width: 600px;
-            margin: 0 auto;
-            background: #fff;
-            padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-        }
-        h2 {
-            text-align: center;
-            margin-top: 0;
-            color: #8a2be2;
-        }
-        .form-group {
-            margin-bottom: 12px;
-        }
-        label {
-            display: block;
-            font-weight: bold;
-            font-size: 14px;
-            margin-bottom: 4px;
-        }
-        input, select {
-            width: 100%;
-            padding: 10px;
-            box-sizing: border-box;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            font-size: 16px;
-        }
-        .row {
-            display: flex;
-            gap: 10px;
-        }
-        .col {
-            flex: 1;
-        }
-        .btn {
-            width: 100%;
-            padding: 12px;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 8px;
-        }
-        .btn-primary { background: #8a2be2; }
-        .btn-primary:hover { background: #701fc2; }
-        .btn-secondary { background: #6c757d; }
-        .btn-success { background: #198754; margin-top: 20px; }
-        
-        /* Interactive Draft Cart Style */
-        .cart-preview {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 8px;
-            padding: 12px;
-            margin-top: 15px;
-        }
-        .cart-item-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 14px;
-            padding: 4px 0;
-            border-bottom: 1px dashed #dee2e6;
-        }
-
-        /* --- GLOBAL HEADER ELEMENT STYLES --- */
-        .receipt-header-grid {
-            display: flex !important;
-            justify-content: space-between !important;
-            align-items: center !important;
-            gap: 10px !important;
-            width: 100% !important;
-            margin: 10px 10px !important;
-
-        }
-        .receipt-logo {
-            max-width: 65mm !important; /* Adjusted slightly to share top row space beautifully */
-            max-height: 45mm !important; 
-            object-fit: contain !important;
-            margin: 0 !important;
-            display: block !important;
-        }
-        .receipt-qr {
-            max-width: 45mm !important; /* Balanced sizing for side-by-side display */
-            height: auto !important;
-            margin: 0 !important;
-            display: block !important;
-        }
-
-        /* --- PDF FULL-SIZE A4 RECEIPT LAYOUT --- */
-        #receipt-box {
-            display: none; /* Hidden on screen, shown in PDF generator */
-        }
-
-        @media print {
-            #input-form-wrapper { display: none; }
-            #receipt-box {
-                display: block;
-                width: 100% !important; 
-                margin: 0;
-                padding: 18mm 15mm; 
-                font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; 
-                font-size: 18px; 
-                line-height: 1.6;
-                color: #000;
-                background: #fff;
-                box-sizing: border-box;
-            }
-            .center { text-align: center; }
-            .divider { border-top: 3px solid #000; margin: 20px 0; } 
-            .flex-row { display: flex; justify-content: space-between; }
-        }
-    </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-</head>
-<body>
-
-    <div class="container">
-        <div id="input-form-wrapper">
-            <h2>D.I.M. POS</h2>
-            
-            <div class="form-group">
-                <label for="prod-name">Product Name</label>
-                <input type="text" id="prod-name" placeholder="e.g., Custom Tumbler">
-            </div>
-
-            <div class="row">
-                <div class="form-group col">
-                    <label for="prod-qty">Qty</label>
-                    <input type="number" id="prod-qty" value="1" min="1">
-                </div>
-                <div class="form-group col">
-                    <label for="prod-price">Price ($)</label>
-                    <input type="number" id="prod-price" placeholder="0.00" step="0.01">
-                </div>
-            </div>
-
-            <button type="button" class="btn btn-secondary" onclick="addItemToOrder()">+ Add Item to Current Order</button>
-
-            <div class="cart-preview">
-                <strong style="font-size: 15px; color:#000;">Current Order Items:</strong>
-                <div id="cart-list" style="margin: 8px 0;">
-                    <div class="text-muted" id="empty-cart-msg" style="font-size: 13px; text-align:center;">No items added yet.</div>
-                </div>
-                <div class="row" style="margin-top:10px;">
-                    <div class="form-group col">
-                        <label for="prod-discount">Order Discount</label>
-                        <select id="prod-discount" onchange="recalculateLiveTotals()">
-                            <option value="0">None</option>
-                            <option value="0.05">5%</option>
-                            <option value="0.10">10%</option>
-                            <option value="0.15">15%</option>
-                        </select>
-                    </div>
-                    <div class="form-group col">
-                        <label for="prod-tax">GA Tax (8%)</label>
-                        <select id="prod-tax" onchange="recalculateLiveTotals()">
-                            <option value="0.08">Yes</option>
-                            <option value="0">No</option>
-                        </select>
-                    </div>
-                </div>
-                <div style="font-weight: bold; font-size:15px; text-align:right; margin-top:5px;" id="live-total-display">
-                    Est. Total: $0.00
-                </div>
-            </div>
-
-            <button type="button" class="btn btn-success" onclick="generateAndExportPDF()">Generate & Export Order PDF</button>
-        </div>
-
-        <!-- Hidden A4 Print Matrix -->
-        <div id="receipt-box">
-            
-            <!-- NEW: Top header grid containing Logo on the Left and QR Code on the Right -->
-            <!-- Centered Header Block -->
-            <div style="max-width: 70%; margin: 0 auto;">
-                <!-- Logo and QR Code positioned closer together -->
-                <div class="receipt-header-grid" style="justify-content: space-around !important; gap: 10px !important;">
-                    <!-- LEFT SIDE LOGO -->
-                    <img class="receipt-logo" src="https://raw.githubusercontent.com/diminfomacon-beep/pos/main/logo.png" alt="Logo">
-                    
-                    <!-- RIGHT SIDE QR CODE -->
-                    <img class="receipt-qr" src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=https://www.dimbrightideas.com" alt="QR Link">
-                </div>
-                
-                <!-- Center-Aligned Tagline and Links -->
-                <div style="text-align: center; margin-top: 15px;">
-                    <span style="font-size: 20px; display: block; line-height: 1.4; color: #222; font-weight: 500;">
-                        Custom Prints • Personalized Gifts • Make It Yours!<br>
-                        <a href="https://www.dimbrightideas.com" style="color: #222; text-decoration: none;">www.dimbrightideas.com</a>
-                    </span>
-                </div>
-            </div>
-                        
-            <div class="divider"></div>
-            
-            <div class="flex-row" style="font-size: 20px;">
-                <span id="r-date"></span>
-                <span id="r-time"></span>
-            </div>
-            
-            <div class="divider"></div>
-            
-            <div class="flex-row" style="font-weight: bold; font-size: 30px;">
-                <span>Items</span>
-            </div>
-            
-            <div id="r-items-container" style="font-size: 40px; margin-top: 15px;"></div>
-            
-            <div class="divider"></div>
-            
-            <div style="width: 100%; max-width: 400px; margin-left: auto; font-size: 30px;">
-                <div class="flex-row">
-                    <span>Subtotal:</span>
-                    <span id="r-subtotal">$0.00</span>
-                </div>
-                <div class="flex-row" style="color: #444;">
-                    <span>Discount:</span>
-                    <span id="r-discount">-$0.00</span>
-                </div>
-                <div class="flex-row">
-                    <span>GA Tax (8%):</span>
-                    <span id="r-tax">$0.00</span>
-                </div>
-                <div class="divider" style="margin: 12px 0; border-top: 2px solid #000;"></div>
-                <div class="flex-row" style="font-weight: bold; font-size: 30px;">
-                    <span>TOTAL DUE:</span>
-                    <span id="r-total">$0.00</span>
-                </div>
-            </div>
-            
-            <div class="divider"></div>
-            
-            <div class="center" style="margin-top: 25px;">
-                 <p style="margin:4px 0; font-size:20px; font-weight: bold;">Thank you for supporting our small business!</p>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        let currentOrderItems = [];
-
-        function addItemToOrder() {
-            const nameInput = document.getElementById('prod-name');
-            const qtyInput = document.getElementById('prod-qty');
-            const priceInput = document.getElementById('prod-price');
-
-            const name = nameInput.value.trim() || "Handmade Item";
-            const qty = parseInt(qtyInput.value) || 1;
-            const price = parseFloat(priceInput.value) || 0;
-
-            if(price <= 0) {
-                alert("Please enter a valid price before adding.");
-                return;
-            }
-
-            currentOrderItems.push({ name, qty, price });
-
-            nameInput.value = "";
-            qtyInput.value = "1";
-            priceInput.value = "";
-
-            renderCartPreview();
-        }
-
-        function renderCartPreview() {
-            const listContainer = document.getElementById('cart-list');
-            const emptyMsg = document.getElementById('empty-cart-msg');
-            
-            if (currentOrderItems.length === 0) {
-                listContainer.innerHTML = '';
-                listContainer.appendChild(emptyMsg);
-                return;
-            }
-
-            if(emptyMsg) emptyMsg.remove();
-            listContainer.innerHTML = '';
-
-            currentOrderItems.forEach((item, index) => {
-                const totalCost = item.price * item.qty;
-                const row = document.createElement('div');
-                row.className = 'cart-item-row';
-                row.innerHTML = `
-                    <span>${item.qty}x ${item.name}</span>
-                    <span>$${totalCost.toFixed(2)}</span>
-                `;
-                listContainer.appendChild(row);
-            });
-
-            recalculateLiveTotals();
-        }
-
-        function calculateFinancials() {
-            let subtotal = 0;
-            currentOrderItems.forEach(item => {
-                subtotal += (item.price * item.qty);
-            });
-
-            const discountPct = parseFloat(document.getElementById('prod-discount').value) || 0;
-            const taxRate = parseFloat(document.getElementById('prod-tax').value) || 0;
-
-            const discountAmount = subtotal * discountPct;
-            const taxableAmount = subtotal - discountAmount;
-            const taxAmount = taxableAmount * taxRate;
-            const grandTotal = taxableAmount + taxAmount;
-
-            return { subtotal, discountAmount, taxAmount, grandTotal };
-        }
-
-        function recalculateLiveTotals() {
-            const financials = calculateFinancials();
-            document.getElementById('live-total-display').innerText = `Est. Total: $${financials.grandTotal.toFixed(2)}`;
-        }
-
-        function generateAndExportPDF() {
-            if(currentOrderItems.length === 0) {
-                alert("Your order is empty! Add at least one item first.");
-                return;
-            }
-
-            const financials = calculateFinancials();
-            const now = new Date();
-
-            document.getElementById('r-date').innerText = "Date: " + now.toLocaleDateString();
-            document.getElementById('r-time').innerText = "Time: " + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-            const printItemsContainer = document.getElementById('r-items-container');
-            printItemsContainer.innerHTML = '';
-            
-            currentOrderItems.forEach(item => {
-                const rowTotal = item.price * item.qty;
-                const itemRow = document.createElement('div');
-                itemRow.className = 'flex-row';
-                itemRow.style.padding = '8px 0';
-                itemRow.innerHTML = `
-                    <span>${item.qty}x ${item.name}</span>
-                    <span>$${rowTotal.toFixed(2)}</span>
-                `;
-                printItemsContainer.appendChild(itemRow);
-            });
-
-            document.getElementById('r-subtotal').innerText = `$${financials.subtotal.toFixed(2)}`;
-            document.getElementById('r-discount').innerText = `-$${financials.discountAmount.toFixed(2)}`;
-            document.getElementById('r-tax').innerText = `$${financials.taxAmount.toFixed(2)}`;
-            document.getElementById('r-total').innerText = `$${financials.grandTotal.toFixed(2)}`;
-
-            const receiptElement = document.getElementById('receipt-box');
-            receiptElement.style.display = 'block';
-
-            setTimeout(() => {
-                const opt = {
-                    margin:       [0, 0, 0, 0],
-                    filename:     `DIM_Receipt_${Date.now()}.pdf`,
-                    image:        { type: 'jpeg', quality: 0.98 },
-                    html2canvas:  { scale: 2.5, useCORS: true, logging: false, scrollY: 0 }, 
-                    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                    pagebreak:    { mode: 'avoid' }
-                };
-
-                html2pdf().set(opt).from(receiptElement).save().then(() => {
-                    receiptElement.style.display = 'none';
-                    currentOrderItems = [];
-                    renderCartPreview();
-                });
-
-            }, 300);
-        }
-    </script>
-</body>
-</html>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D.I.M. POS — Scanner</title>
+<style>
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:14px;background:#e8f6f3;color:#17323a}
+.wrap{max-width:640px;margin:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+h2{text-align:center;margin:0 0 4px}.sub{text-align:center;color:#5b7a82;margin-bottom:16px}
+#scan{width:100%;box-sizing:border-box;padding:16px;font-size:20px;border:3px solid #14b8a6;border-radius:14px;text-align:center}
+#scan:focus{outline:3px solid #99f6e4}
+.msg{min-height:22px;text-align:center;font-weight:700;margin:8px}.ok{color:#0f766e}.err{color:#dc2626}
+.row{display:flex;gap:8px}.row>*{flex:1}input,select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
+button{padding:13px;border:0;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;color:#fff;background:#0d9488;width:100%;margin-top:8px}
+.coral{background:#fb7185}.blue{background:#2563eb}.gray{background:#64748b}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #e2e8f0}
+.qty button{width:34px;padding:6px;margin:0 3px}
+.total{background:linear-gradient(135deg,#14b8a6,#2563eb,#fb7185);color:#fff;border-radius:16px;padding:16px;text-align:center;margin:14px 0}
+.total b{font-size:38px}.small{font-size:13px;opacity:.92}
+label{font-size:13px;font-weight:700}
+#receipt{display:none}
+@media print{body{background:#fff}.wrap{box-shadow:none}.noprint{display:none}#receipt{display:block}}
+</style></head><body><div class="wrap">
+<div class="noprint"><h2>🛒 D.I.M. POS</h2><div class="sub">Scan → total → PayPal reader</div>
+<input id="scan" placeholder="📷 Scan barcode here" autocomplete="off" autofocus>
+<div id="msg" class="msg"></div>
+<label>Or pick / search product</label><input id="search" list="plist" placeholder="Start typing product name"><datalist id="plist"></datalist>
+<div class="row"><div><label>Qty</label><input id="qty" type="number" value="1" min="1"></div>
+<div><label>Price $</label><input id="price" type="number" step="0.01"></div></div>
+<button onclick="addPicked()">➕ Add item</button>
+<details><summary><b>✏️ Manual item / teach a barcode</b></summary>
+<input id="mname" placeholder="Product name"><div class="row"><input id="mprice" type="number" step="0.01" placeholder="Price $">
+<input id="mcode" placeholder="Barcode (scan to teach)"></div>
+<button class="gray" onclick="addManual()">Add manual / save barcode</button></details>
+<h3>Current order</h3><div id="cart"></div>
+<div class="row"><div><label>Discount %</label><input id="disc" type="number" value="0" min="0" max="100" oninput="render()"></div>
+<div><label>Tax % (GA)</label><input id="tax" type="number" value="8" step="0.01" oninput="render()"></div></div>
+<div class="total"><div>ENTER THIS IN PAYPAL</div><b id="grand">$0.00</b><div class="small" id="break"></div>
+<div class="small">Then customer taps your PayPal card reader. POS does not charge the card.</div></div>
+<button class="blue" onclick="copyTotal()">📋 Copy total for PayPal</button>
+<button onclick="printReceipt()">🧾 Print receipt</button>
+<button class="coral" onclick="emailReceipt()">✉️ Email receipt</button>
+<button class="gray" onclick="clearCart()">Clear / new sale</button></div>
+<div id="receipt"></div></div>
+<script>
+const PRODUCTS=[{"name": "20oz Skinny Tumbler", "price": 15.0, "code": "20OZ-SKINNY-TUMBLER"}, {"name": "20oz Skinny Tumbler - Ombre", "price": 17.0, "code": "20OZ-SKINNY-TUMBLER-OMBRE"}, {"name": "Snow Globe Tumbler", "price": 17.0, "code": "SNOW-GLOBE-TUMBLER"}, {"name": "Tri Sip Tumbler", "price": 23.0, "code": "TRI-SIP-TUMBLER"}, {"name": "Trio Traveler Tumbler", "price": 25.0, "code": "TRIO-TRAVELER-TUMBLER"}, {"name": "Big Swig Ombre with Matching Keychain", "price": 35.0, "code": "BIG-SWIG-OMBRE-WITH-MATCHING-KEYCHAIN"}, {"name": "40oz Big Swig Tumbler", "price": 33.0, "code": "40OZ-BIG-SWIG-TUMBLER"}, {"name": "40oz Traveler Tumbler", "price": 32.0, "code": "40OZ-TRAVELER-TUMBLER"}, {"name": "Holographic Traveler Tumbler", "price": 33.0, "code": "HOLOGRAPHIC-TRAVELER-TUMBLER"}, {"name": "Speaker Tumblers", "price": 41.0, "code": "SPEAKER-TUMBLERS"}, {"name": "32oz Hydro Hound Tumbler", "price": 44.0, "code": "32OZ-HYDRO-HOUND-TUMBLER"}, {"name": "Flask Bottle", "price": 15.0, "code": "FLASK-BOTTLE"}, {"name": "20oz Grippy Tumbler", "price": 18.0, "code": "20OZ-GRIPPY-TUMBLER"}, {"name": "12oz Kids Water Bottle", "price": 16.0, "code": "12OZ-KIDS-WATER-BOTTLE"}, {"name": "12oz Duo Tumbler - Toddler Handle", "price": 18.0, "code": "12OZ-DUO-TUMBLER-TODDLER-HANDLE"}, {"name": "32oz White Glitter Hydro Handle Bottle", "price": 30.0, "code": "32OZ-WHITE-GLITTER-HYDRO-HANDLE-BOTTLE"}, {"name": "Hydro Handle Bottle", "price": 25.0, "code": "HYDRO-HANDLE-BOTTLE"}, {"name": "Duo Hydro Handle Bottle", "price": 25.0, "code": "DUO-HYDRO-HANDLE-BOTTLE"}, {"name": "15oz Ceramic Mug", "price": 12.0, "code": "15OZ-CERAMIC-MUG"}, {"name": "Glass Mug", "price": 13.0, "code": "GLASS-MUG"}, {"name": "Insulated Mug", "price": 18.0, "code": "INSULATED-MUG"}, {"name": "Stemless Wine Tumbler", "price": 17.0, "code": "STEMLESS-WINE-TUMBLER"}, {"name": "Adult Polyester Short Sleeve T-Shirt - White", "price": 15.0, "code": "ADULT-POLYESTER-SHORT-SLEEVE-T-SHIRT-WHITE"}, {"name": "Adult 100% Heavy Cotton Short Sleeve T-Shirt", "price": 15.0, "code": "ADULT-100-HEAVY-COTTON-SHORT-SLEEVE-T-SHIRT"}, {"name": "Baby Bib with Spill Pocket", "price": 8.0, "code": "BABY-BIB-WITH-SPILL-POCKET"}, {"name": "White Baby Onesie", "price": 10.0, "code": "WHITE-BABY-ONESIE"}, {"name": "18oz Soap Dispenser", "price": 8.0, "code": "18OZ-SOAP-DISPENSER"}, {"name": "Sassy Storage Jar", "price": 12.0, "code": "SASSY-STORAGE-JAR"}, {"name": "Memory Photo Blanket", "price": 60.0, "code": "MEMORY-PHOTO-BLANKET"}, {"name": "Wood Photo Panel", "price": 18.0, "code": "WOOD-PHOTO-PANEL"}, {"name": "Tabletop Wood Photo Panel", "price": 10.0, "code": "TABLETOP-WOOD-PHOTO-PANEL"}, {"name": "Slate Photo Panel with Stand", "price": 22.0, "code": "SLATE-PHOTO-PANEL-WITH-STAND"}, {"name": "Medium Tote Bag", "price": 10.0, "code": "MEDIUM-TOTE-BAG"}, {"name": "Mini Tote Bag", "price": 5.0, "code": "MINI-TOTE-BAG"}, {"name": "Aluminum Business Cards", "price": 15.0, "code": "ALUMINUM-BUSINESS-CARDS"}, {"name": "Jigsaw Puzzle", "price": 10.0, "code": "JIGSAW-PUZZLE"}];
+let cart=[], learned=JSON.parse(localStorage.getItem('dimPosBarcodes')||'{}');
+const $=id=>document.getElementById(id), money=n=>'$'+n.toFixed(2);
+PRODUCTS.forEach(p=>{let o=document.createElement('option');o.value=p.name;o.label=money(p.price)+' · '+p.code;$('plist').appendChild(o)});
+function focusScan(){setTimeout(()=>$('scan').focus(),50)}
+document.addEventListener('click',e=>{if(!['INPUT','SELECT','TEXTAREA','SUMMARY'].includes(e.target.tagName))focusScan()});
+$('scan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();scan($('scan').value.trim());$('scan').value='';focusScan()}});
+function find(code){code=code.toUpperCase();if(learned[code])return learned[code];
+ return PRODUCTS.find(p=>p.code===code||p.name.toUpperCase()===code)}
+function scan(code){if(!code)return;let p=find(code);
+ if(!p){$('msg').className='msg err';$('msg').textContent='❓ Unknown barcode '+code+' — teach it below once, then it will scan forever.';
+  $('mcode').value=code;return}
+ add(p.name,+p.price,1);$('msg').className='msg ok';$('msg').textContent='✓ '+p.name+' added'}
+function add(name,price,qty){let x=cart.find(i=>i.name===name&&i.price===price);
+ if(x)x.qty+=qty;else cart.push({name,price,qty});render()}
+$('search').addEventListener('change',()=>{let p=PRODUCTS.find(x=>x.name===$('search').value);if(p)$('price').value=p.price});
+function addPicked(){let p=PRODUCTS.find(x=>x.name===$('search').value);
+ let name=p?p.name:$('search').value.trim(),price=parseFloat($('price').value);
+ if(!name||isNaN(price))return alert('Pick a product and price');add(name,price,Math.max(1,+$('qty').value||1));focusScan()}
+function addManual(){let name=$('mname').value.trim(),price=parseFloat($('mprice').value),code=$('mcode').value.trim().toUpperCase();
+ if(!name||isNaN(price))return alert('Name + price needed');
+ if(code){learned[code]={name,price};localStorage.setItem('dimPosBarcodes',JSON.stringify(learned))}
+ add(name,price,1);focusScan()}
+function totals(){let sub=cart.reduce((s,i)=>s+i.price*i.qty,0),d=sub*(+$('disc').value||0)/100,
+ tax=(sub-d)*(+$('tax').value||0)/100;return{sub,d,tax,grand:sub-d+tax}}
+function render(){$('cart').innerHTML=cart.length?cart.map((i,n)=>
+ `<div class="item"><span>${i.name}<br><small>${money(i.price)} each</small></span>
+ <span class="qty"><button onclick="chg(${n},-1)">−</button>${i.qty}<button onclick="chg(${n},1)">+</button></span>
+ <b>${money(i.price*i.qty)}</b></div>`).join(''):'<p>No items yet — scan something 📷</p>';
+ let t=totals();$('grand').textContent=money(t.grand);
+ $('break').textContent=`Subtotal ${money(t.sub)} · Discount −${money(t.d)} · Tax ${money(t.tax)}`}
+function chg(n,d){cart[n].qty+=d;if(cart[n].qty<1)cart.splice(n,1);render();focusScan()}
+function clearCart(){if(confirm('Clear this sale?')){cart=[];render();focusScan()}}
+function copyTotal(){navigator.clipboard&&navigator.clipboard.writeText(totals().grand.toFixed(2));
+ $('msg').className='msg ok';$('msg').textContent='✓ Total copied — enter it in PayPal, then tap reader'}
+function receiptText(){let t=totals(),now=new Date();
+ return `D.I.M. Bright Ideas LLC\nBright Ideas Start Here\n${now.toLocaleString()}\n\n`+
+ cart.map(i=>`${i.qty}x ${i.name}  ${money(i.price*i.qty)}`).join('\n')+
+ `\n\nSubtotal ${money(t.sub)}\nDiscount -${money(t.d)}\nTax ${money(t.tax)}\nTOTAL ${money(t.grand)}\n\nThank you! dimbrightideas.com`}
+function printReceipt(){if(!cart.length)return alert('Add an item first');
+ $('receipt').innerHTML='<pre style="font-size:18px;white-space:pre-wrap">'+receiptText()+'</pre>';window.print()}
+function emailReceipt(){if(!cart.length)return alert('Add an item first');
+ location.href='mailto:?subject='+encodeURIComponent('Your D.I.M. Bright Ideas receipt')+
+ '&body='+encodeURIComponent(receiptText())}
+render();focusScan();
+</script></body></html>
